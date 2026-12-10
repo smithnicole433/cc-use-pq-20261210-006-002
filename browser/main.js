@@ -4,6 +4,7 @@ import { h, head, link, money } from './widgets.js';
 const loaders = {
   estimate: () => import('./estimate.js'),
   records: () => import('./register.js'),
+  overview: () => import('./overview.js'),
   history: () => import('./history.js'),
   treasury: () => import('./treasury.js'),
   chart: () => import('./chart.js'),

@@ -1,9 +1,10 @@
 import { createServer } from 'node:http';
 import { resolve, extname } from 'node:path';
 import { readFile } from 'node:fs/promises';
+import { brotliCompressSync, gzipSync } from 'node:zlib';
 import { pathToFileURL } from 'node:url';
 import { directory, county } from './terms/catalog.js';
-import { Fault, int, must } from './terms/checks.js';
+import { Fault, int, must, month as monthValue } from './terms/checks.js';
 import { quote, competingQuotes } from './settlement/subsidy.js';
 import { atNumber, list } from './settlement/decisions.js';
 import { openJournal } from './journal/store.js';
@@ -11,13 +12,30 @@ import { budgetCheck, projectCash } from './settlement/statistics.js';
 import { movements } from './settlement/calendar.js';
 import { movementExport } from './journal/exports.js';
 import { details, chart, statement } from './journal/statement.js';
+import { overviewCandidates, overviewSeries } from './settlement/overview.js';
 
 const json = 'application/json';
 const types = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript' };
+
+function encodeBody(payload, acceptEncoding) {
+  const raw = Buffer.isBuffer(payload) ? payload : Buffer.from(
+    typeof payload === 'string' ? payload : JSON.stringify(payload));
+  if (raw.length >= 256) {
+    if (acceptEncoding?.includes('br')) return { body: brotliCompressSync(raw), encoding: 'br' };
+    if (acceptEncoding?.includes('gzip')) return { body: gzipSync(raw), encoding: 'gzip' };
+  }
+  return { body: raw, encoding: null };
+}
+
 function send(response, code, media, payload, cache = 'no-store') {
-  response.writeHead(code, { 'Content-Type': media + '; charset=utf-8',
-    'Cache-Control': cache, 'X-Content-Type-Options': 'nosniff' });
-  response.end(media === json ? JSON.stringify(payload) : payload);
+  const acceptEncoding = response.req?.headers['accept-encoding'] ?? '';
+  const { body, encoding } = encodeBody(payload, acceptEncoding);
+  const headers = { 'Content-Type': media + '; charset=utf-8',
+    'Cache-Control': cache, 'X-Content-Type-Options': 'nosniff',
+    'Vary': 'Accept-Encoding', 'Content-Length': body.length };
+  if (encoding) headers['Content-Encoding'] = encoding;
+  response.writeHead(code, headers);
+  response.end(body);
 }
 
 async function input(request) {
@@ -68,6 +86,19 @@ function queries(journal, url, response) {
     must(!region || county(region), 'county', '县域无效');
     must(!status || ['confirmed', 'cancelled', 'reserved'].includes(status), 'status', '状态无效');
     return { revision: state.revision, rows: list(state, region, status) };
+  }
+  if (path === 'overview-candidates') {
+    return overviewCandidates(state, args.get('county') ?? '');
+  }
+  if (path === 'overview-series') {
+    const id = args.get('id');
+    must(id && /^[1-9]\d{0,5}$/.test(id), 'quote', '测算编号无效');
+    const start = args.get('start') ?? '';
+    const end = args.get('end') ?? '';
+    if (start) monthValue(start);
+    if (end) monthValue(end);
+    must(!start || !end || start <= end, 'month', '月份区间起止颠倒');
+    return overviewSeries(state, Number(id), start || null, end || null);
   }
   must(['statement', 'chart', 'csv'].includes(path), 'route', '不存在该接口', 404);
   const id = args.get('id');

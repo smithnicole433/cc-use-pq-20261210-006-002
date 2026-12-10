@@ -34,3 +34,78 @@ canvas { width: 100%; height: auto; display: block; }
 #status:empty { margin: 0; }
 @media (max-width: 660px) { .columns { grid-template-columns: minmax(0, 1fr); } }
 [data-focus="true"] { background: #d6ebe7; font-weight: 700; }
+
+/* 多凭据还款概览 */
+a.btn-link { display: inline-block; background: #214e4c; color: #fff; border: 1px solid #214e4c;
+  border-radius: 4px; padding: 9px 18px; min-height: 42px; line-height: 1.4; text-decoration: none;
+  font-weight: 700; white-space: nowrap; }
+a.btn-link:hover { background: #173d3b; }
+.overview-entry { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; }
+.overview-entry h2 { margin-bottom: 4px; }
+.overview-entry-text { min-width: 220px; flex: 1 1 260px; }
+.overview-filter .pair { margin-bottom: 11px; }
+.selection-line { margin: 4px 0 10px; }
+.cert-list { display: grid; gap: 9px; }
+.cert-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; align-items: start;
+  border: 1px solid #d3e2e0; border-radius: 6px; padding: 10px 12px; background: #f7fbfa; }
+.cert-row input[type="checkbox"] { width: 22px; height: 22px; min-height: 0; margin-top: 3px; accent-color: #214e4c; }
+.cert-main { min-width: 0; }
+.cert-title { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 9px; margin-bottom: 3px; }
+.cert-meta, .cert-totals { font-size: 0.86rem; margin-bottom: 2px; overflow-wrap: anywhere; }
+.cert-oldlink { white-space: nowrap; font-size: 0.88rem; align-self: center; }
+.badge { display: inline-block; font-size: 0.76rem; font-weight: 700; border-radius: 999px; padding: 1px 9px;
+  border: 1px solid currentColor; line-height: 1.5; }
+.badge-confirmed { color: #1d6b4f; background: #e2f3ec; }
+.badge-reserved { color: #8a5a12; background: #fdf0d9; }
+.badge-cancelled { color: #5d6b6a; background: #e8eded; }
+.summary-card [data-overview-state] { min-height: 0; }
+.findings-grid { display: grid; gap: 12px; grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 10px 0; }
+.finding { border: 1px solid #cfe0dd; border-radius: 6px; padding: 12px 14px; background: #f4f9f8; min-width: 0; }
+.finding-label { font-size: 0.85rem; color: #476161; margin-bottom: 4px; }
+.finding-value { font-size: 1.12rem; margin-bottom: 4px; overflow-wrap: anywhere; }
+.finding-value.provisional { color: #8b331b; }
+.risk-hits { margin: 6px 0 0; padding-left: 18px; font-size: 0.88rem; }
+.gap-banner { border: 1px solid #c98a6b; background: #fdf0e9; color: #7a2d16; border-radius: 6px;
+  padding: 10px 13px; margin: 10px 0; }
+.gap-banner ul { margin: 6px 0; padding-left: 20px; }
+.gap-banner p { margin-bottom: 4px; }
+.risk-row { background: #fdf6ec; }
+.risk-row td { border-bottom-color: #ecd9bd; }
+.risk-dot { color: #b45309; font-size: 0.8rem; margin-left: 5px; }
+.reason-tag { display: inline-block; font-size: 0.78rem; border-radius: 4px; padding: 1px 7px; margin: 1px 3px 1px 0;
+  border: 1px solid #d8c3a5; background: #fbf1e2; color: #7c4a12; white-space: nowrap; }
+.reason-tag.reason-applied { border-color: #bfe0d4; background: #e7f5ef; color: #1d6b4f; }
+.reason-tag.reason-pool, .reason-tag.reason-annual-cap { border-color: #e3b487; background: #fdecdc; color: #8a4413; }
+.reason-tag.reason-expired, .reason-tag.reason-purpose { border-color: #d9a7a0; background: #fbe9e6; color: #8b331b; }
+.ok-text { color: #1d6b4f; font-size: 0.88rem; }
+.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.month-cell { font-weight: 700; white-space: nowrap; }
+.month-open { min-height: 36px; padding: 4px 10px; font-size: 0.88rem; white-space: nowrap; }
+.month-open[aria-pressed="true"] { outline: 3px solid #9d6429; outline-offset: 2px; }
+.table-gap-note { margin-top: 9px; }
+.evidence-zone { min-height: 132px; }
+.evidence-month-line { margin-bottom: 10px; }
+.evidence-card { border: 1px solid #baccc9; border-left: 5px solid #214e4c; border-radius: 6px;
+  padding: 12px 14px; margin-top: 12px; background: #fbfdfd; }
+.evidence-card[data-counted="false"] { border-left-color: #8a9a98; background: #f6f8f8; }
+.evidence-head { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; margin-bottom: 6px; }
+.evidence-head h3 { font-size: 1.05rem; }
+.counted-tag { font-size: 0.78rem; font-weight: 700; border-radius: 999px; padding: 1px 9px; }
+.counted-yes { color: #1d6b4f; background: #e2f3ec; }
+.counted-no { color: #5d6b6a; background: #e8eded; }
+.evidence-cert { font-size: 0.82rem; margin-bottom: 6px; }
+.evidence-period { font-size: 0.9rem; margin-bottom: 9px; }
+.amount-grid { display: grid; gap: 8px; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-bottom: 10px; }
+.amount-item { border: 1px solid #d9e6e3; border-radius: 5px; padding: 7px 9px; background: #fff; min-width: 0; }
+.amount-label { display: block; font-size: 0.76rem; color: #476161; margin-bottom: 2px; }
+.amount-value { font-size: 0.95rem; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.reason-line { font-size: 0.9rem; background: #f4f9f8; border-radius: 5px; padding: 8px 10px; }
+.evidence-links { margin-top: 8px; }
+@media (max-width: 660px) {
+  .findings-grid { grid-template-columns: minmax(0, 1fr); }
+  .cert-row { grid-template-columns: auto minmax(0, 1fr); }
+  .cert-oldlink { grid-column: 2; justify-self: start; }
+  .amount-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .num { white-space: normal; }
+  .overview-filter .month-pair { grid-template-columns: minmax(0, 1fr); }
+}
