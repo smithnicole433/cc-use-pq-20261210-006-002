@@ -1,9 +1,10 @@
 import { cells, h, head, label, link, money, pick, statusNames, table } from './widgets.js';
+import { loadDirectory } from './api.js';
 
 export async function render({ query, read, go }) {
   const county = query.get('county') ?? '';
   const status = query.get('status') ?? '';
-  const [data, directory] = await Promise.all([read('list', { county, status }), read('directory')]);
+  const [data, directory] = await Promise.all([read('list', { county, status }), loadDirectory(read)]);
   const location = pick('county', [['', '全部县域'], ...directory.counties.map(row => [row.id, row.title])], county);
   const lifecycle = pick('status', [['', '全部状态'], ...Object.entries(statusNames)], status);
   const form = h('form', { onsubmit: event => {
@@ -11,7 +12,12 @@ export async function render({ query, read, go }) {
     go({ view: 'records', county: location.value, status: lifecycle.value });
   } }, h('div', { class: 'pair' }, label('筛选县域', location), label('筛选状态', lifecycle)),
   h('button', { type: 'submit' }, '查看预留'));
-  return [head('预留台账', '账册修订 ' + data.revision), form,
+  const overviewEntry = h('section', { class: 'card overview-entry', 'data-overview-entry': '' },
+    h('div', { class: 'overview-entry-text' },
+      h('h2', {}, '多笔融资还款概览'),
+      h('p', { class: 'muted' }, '按具体门店和月份区间合并多张凭据：先看净还款最高月，再追贴息未足额的期次；同名门店可按凭据号明确勾选。')),
+    link('打开还款概览', { view: 'overview', county: county }));
+  return [head('预留台账', '账册修订 ' + data.revision), form, overviewEntry,
     data.rows.length ? h('section', { class: 'card', 'data-records': data.rows.length },
       table(['编号', '门店', '状态', '贴息', '净成本', '明细'], data.rows.map(row => cells(
         { 'data-case': row.id, 'data-status': row.status }, [row.id, row.merchant, statusNames[row.status],

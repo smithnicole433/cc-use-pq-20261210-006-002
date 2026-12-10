@@ -2,6 +2,7 @@ import { createServer } from 'node:http';
 import { resolve, extname } from 'node:path';
 import { readFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
+import { brotliCompressSync, gzipSync } from 'node:zlib';
 import { directory, county } from './terms/catalog.js';
 import { Fault, int, must } from './terms/checks.js';
 import { quote, competingQuotes } from './settlement/subsidy.js';
@@ -11,13 +12,33 @@ import { budgetCheck, projectCash } from './settlement/statistics.js';
 import { movements } from './settlement/calendar.js';
 import { movementExport } from './journal/exports.js';
 import { details, chart, statement } from './journal/statement.js';
+import { overviewSeries } from './journal/overview.js';
 
 const json = 'application/json';
 const types = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript' };
-function send(response, code, media, payload, cache = 'no-store') {
-  response.writeHead(code, { 'Content-Type': media + '; charset=utf-8',
-    'Cache-Control': cache, 'X-Content-Type-Options': 'nosniff' });
-  response.end(media === json ? JSON.stringify(payload) : payload);
+const compressible = new Set([json, 'text/javascript', 'text/css', 'text/html']);
+
+function encodeBody(request, response, media, payload) {
+  const raw = media === json && !Buffer.isBuffer(payload) ? JSON.stringify(payload) : payload;
+  const body = Buffer.isBuffer(raw) ? raw : Buffer.from(String(raw));
+  const accept = request?.headers['accept-encoding'] ?? '';
+  if (compressible.has(media) && !response.getHeader('Content-Disposition')) {
+    if (/\bbr\b/.test(accept)) return { body: brotliCompressSync(body), encoding: 'br' };
+    if (/\bgzip\b/.test(accept)) return { body: gzipSync(body), encoding: 'gzip' };
+  }
+  return { body, encoding: null };
+}
+
+function send(request, response, code, media, payload, cache = 'no-store') {
+  const { body, encoding } = encodeBody(request, response, media, payload);
+  const headers = { 'Content-Type': media + '; charset=utf-8',
+    'Cache-Control': cache, 'X-Content-Type-Options': 'nosniff' };
+  if (encoding) {
+    headers['Content-Encoding'] = encoding;
+    headers.Vary = 'Accept-Encoding';
+  }
+  response.writeHead(code, headers);
+  response.end(body);
 }
 
 async function input(request) {
@@ -45,7 +66,7 @@ function windowNumber(value, fallback, minimum, maximum) {
   return int(Number(value), minimum, maximum, '分页数字');
 }
 
-function queries(journal, url, response) {
+function queries(journal, request, url, response) {
   const path = url.pathname.slice(5);
   const args = url.searchParams;
   if (path === 'directory') return directory();
@@ -60,7 +81,7 @@ function queries(journal, url, response) {
     }
     const report = movements(state, region, year, 0, Number.MAX_SAFE_INTEGER);
     response.setHeader('Content-Disposition', 'attachment; filename="' + region + '-' + year + '.csv"');
-    send(response, 200, 'text/csv', movementExport(report));
+    send(request, response, 200, 'text/csv', movementExport(report));
     return null;
   }
   if (path === 'list') {
@@ -68,6 +89,11 @@ function queries(journal, url, response) {
     must(!region || county(region), 'county', '县域无效');
     must(!status || ['confirmed', 'cancelled', 'reserved'].includes(status), 'status', '状态无效');
     return { revision: state.revision, rows: list(state, region, status) };
+  }
+  if (path === 'overview') {
+    const id = args.get('id');
+    must(id && /^[1-9]\d{0,5}$/.test(id), 'quote', '凭据编号无效');
+    return overviewSeries(atNumber(state, Number(id)));
   }
   must(['statement', 'chart', 'csv'].includes(path), 'route', '不存在该接口', 404);
   const id = args.get('id');
@@ -80,18 +106,18 @@ function queries(journal, url, response) {
     return details(row, year);
   }
   response.setHeader('Content-Disposition', 'attachment; filename="quote-' + row.id + '.csv"');
-  send(response, 200, 'text/csv', statement(row));
+  send(request, response, 200, 'text/csv', statement(row));
   return null;
 }
 
 async function write(journal, request, response, path) {
   must(request.method === 'POST', 'method', '暂不支持此方法', 405);
   const payload = await input(request);
-  if (path === '/api/liquidity') return send(response, 200, json, projectCash(journal.snapshot(), payload));
-  if (path === '/api/compare') return send(response, 200, json, competingQuotes(journal.snapshot(), payload));
-  if (path === '/api/preview') return send(response, 200, json, quote(journal.snapshot(), payload));
+  if (path === '/api/liquidity') return send(request, response, 200, json, projectCash(journal.snapshot(), payload));
+  if (path === '/api/compare') return send(request, response, 200, json, competingQuotes(journal.snapshot(), payload));
+  if (path === '/api/preview') return send(request, response, 200, json, quote(journal.snapshot(), payload));
   const result = journal.perform(path.slice(5), payload.request, payload.data);
-  send(response, result.replayed ? 200 : 201, json, result);
+  send(request, response, result.replayed ? 200 : 201, json, result);
 }
 
 async function asset(root, request, response, path) {
@@ -103,7 +129,7 @@ async function asset(root, request, response, path) {
     if (error.code === 'ENOENT') throw new Fault('path', '找不到已构建资源', 404);
     throw error;
   });
-  send(response, 200, types[extname(key)], file, key.startsWith('assets/') ?
+  send(request, response, 200, types[extname(key)], file, key.startsWith('assets/') ?
     'public, max-age=31536000, immutable' : 'no-cache');
 }
 
@@ -113,14 +139,14 @@ export function server(reg, root) {
       const url = new URL(request.url, 'http://localhost');
       if (!url.pathname.startsWith('/api/')) return await asset(root, request, response, url.pathname);
       if (request.method !== 'GET') return await write(reg, request, response, url.pathname);
-      const result = queries(reg, url, response);
-      if (result !== null) send(response, 200, json, result);
+      const result = queries(reg, request, url, response);
+      if (result !== null) send(request, response, 200, json, result);
     } catch (error) {
       if (error instanceof Fault) {
-        send(response, error.status, json, { code: error.code, message: error.message, detail: error.detail });
+        send(request, response, error.status, json, { code: error.code, message: error.message, detail: error.detail });
       } else {
         console.error(error);
-        send(response, 500, json, { code: 'server', message: '测算台暂时无法办理' });
+        send(request, response, 500, json, { code: 'server', message: '测算台暂时无法办理' });
       }
     }
   });

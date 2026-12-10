@@ -1,4 +1,5 @@
 import { int, label, must } from '../terms/checks.js';
+import { county } from '../terms/catalog.js';
 import { digest, quote } from './subsidy.js';
 
 export function placeHold(state, raw, at) {
@@ -42,9 +43,13 @@ export function verifyDecision(row) {
   return row;
 }
 
-export function list(state, county, status) {
-  return state.quotes.filter(row => (!county || row.flow.app.county === county) && (!status || row.status === status))
-    .map(({ id, at, merchant, flow, status, total }) =>
-      ({ id, at, merchant, county: flow.app.county, product: flow.app.product, status, cost: total.cost, offset: total.offset }))
+export function list(state, countyId, status) {
+  return state.quotes.filter(row => (!countyId || row.flow.app.county === countyId) && (!status || row.status === status))
+    .map(({ id, at, merchant, flow, status, total, certificate }) => ({
+      id, at, merchant, county: flow.app.county, countyTitle: county(flow.app.county)?.title ?? flow.app.county,
+      product: flow.app.product, policy: flow.app.policy, use: flow.app.use,
+      first: flow.app.first, term: flow.app.term, certificate, status,
+      cost: total.cost, offset: total.offset,
+    }))
     .toReversed();
 }

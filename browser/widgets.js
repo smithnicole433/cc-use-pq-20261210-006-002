@@ -9,7 +9,7 @@ export const rate = value => (value / 100).toFixed(2) + '%';
 export function h(tag, attrs = {}, ...children) {
   const element = document.createElement(tag);
   for (const [name, value] of Object.entries(attrs)) {
-    if (name.startsWith('on')) element.addEventListener(name.slice(2), value);
+    if (name.startsWith('on')) element.addEventListener(name.slice(2).toLowerCase(), value);
     else if (value != null && value !== false) element.setAttribute(name, value === true ? '' : value);
   }
   element.append(...children.flat(Infinity).filter(value => value != null && value !== false));
